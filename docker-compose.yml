@@ -1,0 +1,165 @@
+# ============================================================================
+# KCD RAG Pipeline — Docker Compose (Local Development)
+# Run everything locally before deploying to Kubernetes
+# ============================================================================
+version: "3.9"
+
+services:
+  # -----------------------------------------------------------------------
+  # Redis — Cache + KEDA Queue
+  # -----------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: kcd-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Embeddings Service
+  # -----------------------------------------------------------------------
+  embeddings:
+    build:
+      context: ./services/embeddings
+      dockerfile: Dockerfile
+    container_name: kcd-embeddings
+    ports:
+      - "8001:8001"
+    environment:
+      - EMBEDDING_MODEL=all-MiniLM-L6-v2
+      - PORT=8001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Vector DB Service
+  # -----------------------------------------------------------------------
+  vectordb:
+    build:
+      context: ./services/vectordb
+      dockerfile: Dockerfile
+    container_name: kcd-vectordb
+    ports:
+      - "8002:8002"
+    environment:
+      - EMBEDDING_DIMENSION=384
+      - VECTORDB_DATA_DIR=/data/vectordb
+    volumes:
+      - vectordb-data:/data/vectordb
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Inference Service (Cerebras)
+  # -----------------------------------------------------------------------
+  inference:
+    build:
+      context: ./services/inference
+      dockerfile: Dockerfile
+    container_name: kcd-inference
+    ports:
+      - "8003:8003"
+    environment:
+      - CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-}
+      - CEREBRAS_MODEL=llama3.1-8b
+      - CEREBRAS_MAX_TOKENS=1024
+      - CEREBRAS_TEMPERATURE=0.7
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Orchestrator Service (LangChain)
+  # -----------------------------------------------------------------------
+  orchestrator:
+    build:
+      context: ./services/orchestrator
+      dockerfile: Dockerfile
+    container_name: kcd-orchestrator
+    ports:
+      - "8000:8000"
+    environment:
+      - CEREBRAS_API_KEY=${CEREBRAS_API_KEY:-}
+      - CEREBRAS_MODEL=llama3.1-8b
+      - EMBEDDINGS_URL=http://embeddings:8001
+      - VECTORDB_URL=http://vectordb:8002
+      - INFERENCE_URL=http://inference:8003
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - CACHE_ENABLED=true
+      - CACHE_TTL=3600
+    depends_on:
+      redis:
+        condition: service_healthy
+      embeddings:
+        condition: service_healthy
+      vectordb:
+        condition: service_healthy
+      inference:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Prometheus — Metrics
+  # -----------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: kcd-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - kcd-network
+
+  # -----------------------------------------------------------------------
+  # Grafana — Dashboards
+  # -----------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: kcd-grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=kcdrag2026
+      - GF_USERS_ALLOW_SIGN_UP=false
+    networks:
+      - kcd-network
+
+volumes:
+  redis-data:
+  vectordb-data:
+
+networks:
+  kcd-network:
+    driver: bridge

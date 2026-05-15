@@ -1,0 +1,100 @@
+# ============================================================================
+# Vector DB Pod — FAISS Vector Storage with Persistent Volume
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vectordb
+  namespace: kcd-rag
+  labels:
+    app: vectordb
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+    tier: storage
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # Single-writer for FAISS persistence
+  selector:
+    matchLabels:
+      app: vectordb
+  template:
+    metadata:
+      labels:
+        app: vectordb
+        tier: storage
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8002"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: vectordb
+          image: kcd-rag/vectordb:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8002
+              name: http
+          envFrom:
+            - configMapRef:
+                name: rag-config
+          env:
+            - name: VECTORDB_DATA_DIR
+              value: "/data/vectordb"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
+          volumeMounts:
+            - name: vectordb-storage
+              mountPath: /data/vectordb
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 20
+            periodSeconds: 30
+      volumes:
+        - name: vectordb-storage
+          persistentVolumeClaim:
+            claimName: vectordb-pvc
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vectordb-pvc
+  namespace: kcd-rag
+  labels:
+    app: vectordb
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vectordb-service
+  namespace: kcd-rag
+  labels:
+    app: vectordb
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  selector:
+    app: vectordb
+  ports:
+    - port: 8002
+      targetPort: 8002
+      name: http
+  type: ClusterIP

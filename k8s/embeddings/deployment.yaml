@@ -1,0 +1,75 @@
+# ============================================================================
+# Embeddings Pod — sentence-transformers Embedding Service
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embeddings
+  namespace: kcd-rag
+  labels:
+    app: embeddings
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+    tier: ml
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: embeddings
+  template:
+    metadata:
+      labels:
+        app: embeddings
+        tier: ml
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8001"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: embeddings
+          image: kcd-rag/embeddings:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+              name: http
+          envFrom:
+            - configMapRef:
+                name: rag-config
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embeddings-service
+  namespace: kcd-rag
+  labels:
+    app: embeddings
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  selector:
+    app: embeddings
+  ports:
+    - port: 8001
+      targetPort: 8001
+      name: http
+  type: ClusterIP

@@ -1,0 +1,79 @@
+# ============================================================================
+# Inference Pod — Cerebras API Gateway
+# ============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference
+  namespace: kcd-rag
+  labels:
+    app: inference
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+    tier: ml
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: inference
+  template:
+    metadata:
+      labels:
+        app: inference
+        tier: ml
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8003"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: inference
+          image: kcd-rag/inference:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8003
+              name: http
+          envFrom:
+            - configMapRef:
+                name: rag-config
+          env:
+            - name: CEREBRAS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cerebras-secret
+                  key: CEREBRAS_API_KEY
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8003
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8003
+            initialDelaySeconds: 20
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-service
+  namespace: kcd-rag
+  labels:
+    app: inference
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  selector:
+    app: inference
+  ports:
+    - port: 8003
+      targetPort: 8003
+      name: http
+  type: ClusterIP

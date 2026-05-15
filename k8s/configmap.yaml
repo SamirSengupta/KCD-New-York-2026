@@ -1,0 +1,41 @@
+# ============================================================================
+# KCD RAG Pipeline — Shared ConfigMap
+# ============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-config
+  namespace: kcd-rag
+  labels:
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+data:
+  # --- Service Endpoints ---
+  EMBEDDINGS_URL: "http://embeddings-service.kcd-rag.svc.cluster.local:8001"
+  VECTORDB_URL: "http://vectordb-service.kcd-rag.svc.cluster.local:8002"
+  INFERENCE_URL: "http://inference-service.kcd-rag.svc.cluster.local:8003"
+
+  # --- Redis ---
+  REDIS_HOST: "redis-service.kcd-rag.svc.cluster.local"
+  REDIS_PORT: "6379"
+
+  # --- Cerebras Model ---
+  CEREBRAS_MODEL: "llama3.1-8b"
+  CEREBRAS_MAX_TOKENS: "1024"
+  CEREBRAS_TEMPERATURE: "0.7"
+
+  # --- Embeddings ---
+  EMBEDDING_MODEL: "all-MiniLM-L6-v2"
+  EMBEDDING_DIMENSION: "384"
+
+  # --- RAG Settings ---
+  TOP_K_RESULTS: "5"
+  CHUNK_SIZE: "512"
+  CHUNK_OVERLAP: "64"
+
+  # --- Cache ---
+  CACHE_ENABLED: "true"
+  CACHE_TTL: "3600"
+
+  # --- Queue (KEDA trigger) ---
+  QUERY_QUEUE_NAME: "rag:query_queue"
+  RESULT_QUEUE_PREFIX: "rag:result:"

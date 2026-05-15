@@ -1,0 +1,85 @@
+# ============================================================================
+# KEDA — Autoscaling Configuration
+# Monitors Redis queue depth to scale orchestrator pods up/down
+# ============================================================================
+
+# --- ScaledObject for Orchestrator (scales based on queue depth) ---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: orchestrator-scaler
+  namespace: kcd-rag
+  labels:
+    app: orchestrator
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  scaleTargetRef:
+    name: orchestrator
+  pollingInterval: 15              # Check queue every 15 seconds
+  cooldownPeriod: 60               # Wait 60s before scaling down
+  minReplicaCount: 1               # Always keep at least 1 pod
+  maxReplicaCount: 10              # Scale up to 10 pods max
+  fallback:
+    failureThreshold: 3
+    replicas: 2                    # Fallback if KEDA can't reach Redis
+  triggers:
+    - type: redis
+      metadata:
+        address: redis-service.kcd-rag.svc.cluster.local:6379
+        listName: rag:query_queue
+        listLength: "5"            # Scale up when queue > 5 items
+        activationListLength: "1"  # Activate scaling at 1 item
+        enableTLS: "false"
+        databaseIndex: "0"
+---
+# --- ScaledObject for Embeddings (scales with orchestrator traffic) ---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: embeddings-scaler
+  namespace: kcd-rag
+  labels:
+    app: embeddings
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  scaleTargetRef:
+    name: embeddings
+  pollingInterval: 15
+  cooldownPeriod: 120              # Longer cooldown (model loading is expensive)
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  triggers:
+    - type: redis
+      metadata:
+        address: redis-service.kcd-rag.svc.cluster.local:6379
+        listName: rag:query_queue
+        listLength: "10"           # Scale embeddings at higher threshold
+        activationListLength: "3"
+        enableTLS: "false"
+        databaseIndex: "0"
+---
+# --- ScaledObject for Inference (scales based on queue depth) ---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: inference-scaler
+  namespace: kcd-rag
+  labels:
+    app: inference
+    app.kubernetes.io/part-of: kcd-rag-pipeline
+spec:
+  scaleTargetRef:
+    name: inference
+  pollingInterval: 15
+  cooldownPeriod: 90
+  minReplicaCount: 1
+  maxReplicaCount: 8
+  triggers:
+    - type: redis
+      metadata:
+        address: redis-service.kcd-rag.svc.cluster.local:6379
+        listName: rag:query_queue
+        listLength: "5"
+        activationListLength: "1"
+        enableTLS: "false"
+        databaseIndex: "0"
