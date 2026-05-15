@@ -1,4 +1,22 @@
-# KCD RAG Pipeline
+<div align="center">
+  <img src="https://upload.wikimedia.org/wikipedia/commons/3/39/Kubernetes_logo_without_workmark.svg" alt="Kubernetes Community Days Logo" width="120" style="margin-bottom: 20px;" />
+  
+  <h1>KCD RAG Pipeline</h1>
+  
+  <p><b>Kubernetes Community Days (KCD)</b></p>
+  
+  <p>
+    <img src="https://img.shields.io/badge/Kubernetes-%23326ce5.svg?style=for-the-badge&logo=kubernetes&logoColor=white" alt="Kubernetes" />
+    <img src="https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi" alt="FastAPI" />
+    <img src="https://img.shields.io/badge/redis-%23DD0031.svg?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
+    <img src="https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=Prometheus&logoColor=white" alt="Prometheus" />
+    <img src="https://img.shields.io/badge/grafana-%23F46800.svg?style=for-the-badge&logo=grafana&logoColor=white" alt="Grafana" />
+    <img src="https://img.shields.io/badge/Docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+    <img src="https://img.shields.io/badge/Python-3670A0?style=for-the-badge&logo=python&logoColor=ffdd54" alt="Python" />
+  </p>
+</div>
+
+<br/>
 
 **Production-grade Retrieval-Augmented Generation on Kubernetes with Cerebras inference, Redis caching, and KEDA autoscaling.**
 
@@ -49,14 +67,14 @@ Built for the KCD (Kubernetes Community Days) conference talk: *"Running Product
 
 | Layer | Technology |
 |-------|-----------|
-| Orchestration | Kubernetes + KEDA |
-| Pipeline | LangChain + FastAPI |
-| Embeddings | sentence-transformers |
-| Vector Store | FAISS |
-| LLM Inference | Cerebras API |
-| Caching/Queue | Redis |
-| Monitoring | Prometheus + Grafana |
-| Containers | Docker |
+| Orchestration | <img src="https://img.shields.io/badge/Kubernetes-%23326ce5.svg?style=flat&logo=kubernetes&logoColor=white" alt="Kubernetes" /> **KEDA** |
+| Pipeline | <img src="https://img.shields.io/badge/FastAPI-005571?style=flat&logo=fastapi" alt="FastAPI" /> **LangChain** |
+| Embeddings | **sentence-transformers** |
+| Vector Store | **FAISS** |
+| LLM Inference | **Cerebras API** |
+| Caching/Queue | <img src="https://img.shields.io/badge/redis-%23DD0031.svg?style=flat&logo=redis&logoColor=white" alt="Redis" /> |
+| Monitoring | <img src="https://img.shields.io/badge/Prometheus-E6522C?style=flat&logo=Prometheus&logoColor=white" alt="Prometheus" /> <img src="https://img.shields.io/badge/grafana-%23F46800.svg?style=flat&logo=grafana&logoColor=white" alt="Grafana" /> |
+| Containers | <img src="https://img.shields.io/badge/Docker-%230db7ed.svg?style=flat&logo=docker&logoColor=white" alt="Docker" /> |
 
 ## Quick Start (Local with Docker Compose)
 
