@@ -243,3 +243,5 @@ Every service exposes `/metrics` (Prometheus format) and `/health` endpoints:
 ---
 
 *Built for KCD — Kubernetes Community Days*
+
+Talk page with the recording: https://www.samcodeman.com/speaking/kcd-new-york-2026
